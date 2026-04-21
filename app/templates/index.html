@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Fraud Detection System</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+
+<style>
+body {
+    background: radial-gradient(circle at top, #111827, #020617);
+    color: white;
+    font-family: 'Inter', sans-serif;
+}
+
+/* Glass Card */
+.glass {
+    background: rgba(255,255,255,0.04);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(255,255,255,0.08);
+}
+
+/* Glow Effects */
+.glow-btn {
+    box-shadow: 0 0 20px rgba(99,102,241,0.5);
+}
+
+.glow-btn:hover {
+    box-shadow: 0 0 35px rgba(99,102,241,0.8);
+}
+
+/* Animated gradient text */
+.gradient-text {
+    background: linear-gradient(90deg,#a5b4fc,#6366f1,#818cf8);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+/* Smooth fade */
+.fade-in {
+    animation: fade 0.6s ease-in-out;
+}
+@keyframes fade {
+    from {opacity:0; transform: translateY(10px);}
+    to {opacity:1; transform: translateY(0);}
+}
+</style>
+</head>
+
+<body class="min-h-screen flex items-center justify-center p-6">
+
+<div class="max-w-6xl w-full grid md:grid-cols-2 gap-10">
+
+    <!-- LEFT PANEL -->
+    <div class="glass p-8 rounded-3xl shadow-xl">
+        <h1 class="text-4xl font-bold mb-2 gradient-text">
+            AI Fraud Detection
+        </h1>
+        <p class="text-gray-400 mb-8">
+            Enter transaction vector (Time + V1–V28 + Amount)
+        </p>
+
+        <form id="predictForm" class="space-y-6">
+
+            <textarea id="transaction_data"
+                rows="6"
+                class="w-full bg-black/60 border border-gray-700 rounded-xl p-4 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
+                placeholder="0, -1.36, -0.07, 2.53..."></textarea>
+
+            <button type="submit"
+                class="w-full bg-indigo-600 hover:bg-indigo-500 py-3 rounded-xl font-semibold glow-btn transition duration-300">
+                🚀 Analyze Transaction
+            </button>
+        </form>
+    </div>
+
+    <!-- RIGHT PANEL -->
+    <div class="glass p-8 rounded-3xl shadow-xl relative overflow-hidden">
+
+        <div class="absolute top-0 right-0 text-8xl opacity-10">🤖</div>
+
+        <h2 class="text-xs uppercase tracking-widest text-gray-500 mb-6">
+            Analysis Output
+        </h2>
+
+        <!-- RESULT -->
+        <div id="resultDisplay" class="hidden space-y-6 fade-in">
+
+            <!-- STATUS -->
+            <div>
+                <p class="text-gray-400 text-xs">Prediction</p>
+                <p id="res-prediction" class="text-4xl font-bold"></p>
+            </div>
+
+            <!-- SCORE BAR -->
+            <div>
+                <p class="text-gray-400 text-xs mb-1">Risk Score</p>
+                <div class="w-full bg-gray-800 rounded-full h-3">
+                    <div id="scoreBar" class="h-3 rounded-full bg-indigo-500 transition-all duration-500"></div>
+                </div>
+                <p id="res-score" class="text-sm mt-2 text-indigo-400"></p>
+            </div>
+
+            <!-- RISK LEVEL -->
+            <div class="flex justify-between items-center">
+                <div>
+                    <p class="text-gray-400 text-xs">Risk Level</p>
+                    <p id="res-level" class="text-lg font-semibold"></p>
+                </div>
+
+                <div id="riskBadge" class="px-4 py-2 rounded-full text-sm font-bold"></div>
+            </div>
+
+            <!-- DETAILS -->
+            <div class="bg-black/40 p-4 rounded-xl border border-gray-800">
+                <p id="res-layer" class="text-sm text-gray-300"></p>
+                <p id="res-reason" class="text-xs text-gray-500 mt-1"></p>
+            </div>
+
+        </div>
+
+        <!-- LOADING -->
+        <div id="loadingState" class="hidden text-center text-gray-400">
+            <div class="animate-pulse">🔄 Analyzing transaction...</div>
+        </div>
+
+        <!-- INITIAL -->
+        <div id="initialState" class="text-center text-gray-600">
+            Waiting for input...
+        </div>
+
+    </div>
+</div>
+
+<script>
+document.getElementById('predictForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    const input = document.getElementById('transaction_data').value;
+
+    const resultDisplay = document.getElementById('resultDisplay');
+    const initialState = document.getElementById('initialState');
+    const loadingState = document.getElementById('loadingState');
+
+    initialState.classList.add('hidden');
+    resultDisplay.classList.add('hidden');
+    loadingState.classList.remove('hidden');
+
+    const formData = new FormData();
+    formData.append('transaction_data', input);
+
+    try {
+        const res = await fetch('/predict', {
+            method: 'POST',
+            body: formData
+        });
+
+        const data = await res.json();
+        loadingState.classList.add('hidden');
+
+        if(data.error){
+            alert(data.error);
+            return;
+        }
+
+        // Prediction
+        const pred = document.getElementById('res-prediction');
+        pred.innerText = data.prediction;
+        pred.className = `text-4xl font-bold ${
+            data.prediction.includes("Fraud") ? "text-red-500" : "text-green-400"
+        }`;
+
+        // Score
+        document.getElementById('res-score').innerText = data.risk_score + "%";
+        document.getElementById('scoreBar').style.width = data.risk_score + "%";
+
+        // Risk Level
+        document.getElementById('res-level').innerText = data.risk_level;
+
+        // Badge
+        const badge = document.getElementById('riskBadge');
+        badge.innerText = data.risk_level;
+
+        if(data.risk_level.includes("High")){
+            badge.className = "bg-red-500/20 text-red-400 px-4 py-2 rounded-full";
+        } else if(data.risk_level.includes("Medium")){
+            badge.className = "bg-yellow-500/20 text-yellow-400 px-4 py-2 rounded-full";
+        } else {
+            badge.className = "bg-green-500/20 text-green-400 px-4 py-2 rounded-full";
+        }
+
+        // Details
+        document.getElementById('res-layer').innerText = "Model: Ensemble (XGBoost + LightGBM)";
+        document.getElementById('res-reason').innerText = "Prediction based on anomaly probability and threshold.";
+
+        resultDisplay.classList.remove('hidden');
+
+    } catch(err){
+        loadingState.classList.add('hidden');
+        alert("Server error");
+    }
+});
+</script>
+
+</body>
+</html>
